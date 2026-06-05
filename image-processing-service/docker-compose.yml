@@ -1,0 +1,129 @@
+version: '3.9'
+
+services:
+
+  # ─────────────────────────────────────────
+  # PostgreSQL — stores users, images, jobs
+  # Think of this as your main filing cabinet
+  # ─────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: imgservice-postgres
+    environment:
+      POSTGRES_USER: imguser
+      POSTGRES_PASSWORD: imgpass
+      POSTGRES_DB: imgservice
+    ports:
+      - "5432:5432"       # your laptop port : container port
+    volumes:
+      - postgres_data:/var/lib/postgresql/data   # data survives restarts
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U imguser -d imgservice"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - imgservice-network
+
+  # ─────────────────────────────────────────
+  # Redis — caches transformed images
+  # Think of this as a super fast sticky note board
+  # ─────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: imgservice-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes --requirepass redispass
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "redispass", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - imgservice-network
+
+  # ─────────────────────────────────────────
+  # Zookeeper — Kafka needs this to function
+  # Think of this as Kafka's manager/coordinator
+  # ─────────────────────────────────────────
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: imgservice-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    networks:
+      - imgservice-network
+
+  # ─────────────────────────────────────────
+  # Kafka — async message queue for transform jobs
+  # Think of this as a post office for background tasks
+  # ─────────────────────────────────────────
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: imgservice-kafka
+    depends_on:
+      - zookeeper        # kafka waits for zookeeper to start first
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+      KAFKA_LOG_RETENTION_HOURS: 168
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - imgservice-network
+
+  # ─────────────────────────────────────────
+  # MinIO — local S3-compatible image storage
+  # Think of this as your own private Google Drive
+  # running on your laptop for free
+  # ─────────────────────────────────────────
+  minio:
+    image: minio/minio:latest
+    container_name: imgservice-minio
+    ports:
+      - "9000:9000"      # API port (your app talks to this)
+      - "9001:9001"      # Web dashboard (you view this in browser)
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin123
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - imgservice-network
+
+# ─────────────────────────────────────────
+# Named volumes — data persists even if
+# containers are stopped or restarted
+# ─────────────────────────────────────────
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+
+# ─────────────────────────────────────────
+# All containers talk to each other
+# through this private network
+# ─────────────────────────────────────────
+networks:
+  imgservice-network:
+    driver: bridge

@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: auth-service
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/imgservice
+    username: imguser
+    password: imgpass
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    open-in-view: false        # ← add this
+    properties:
+      hibernate:
+        format_sql: true
+        # removed dialect line ✅
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+server:
+  port: 8081
+
+logging:
+  level:
+    com.imgservice: DEBUG
+    org.flywaydb: INFO
+
+
+# ── JWT Configuration ──────────────────────────────
+jwt:
+  # Base64 encoded secret key — minimum 256 bits for HS256
+  # This specific key is for development only
+  secret: dGhpcyBpcyBhIHZlcnkgc2VjdXJlIHNlY3JldCBrZXkgZm9yIGp3dCB0b2tlbiBnZW5lcmF0aW9u
+  # 86400000ms = 24 hours
+  expiration-ms: 86400000

@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: storage-service
+
+server:
+  port: 8085
+
+# MinIO connection settings
+# These match exactly what we set in docker-compose.yml
+storage:
+  endpoint: http://localhost:9000
+  access-key: minioadmin
+  secret-key: minioadmin123
+  bucket-name: imgservice-bucket
+  region: us-east-1
+  # How long pre-signed URLs stay valid (15 minutes)
+  presigned-url-expiry-minutes: 15
+
+logging:
+  level:
+    com.imgservice: DEBUG
+    software.amazon.awssdk: WARN
