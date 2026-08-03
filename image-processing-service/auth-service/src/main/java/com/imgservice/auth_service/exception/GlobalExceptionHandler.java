@@ -1,6 +1,6 @@
 package com.imgservice.auth_service.exception;
 
-import com.imgservice.auth_service.dto.ErrorResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -13,49 +13,82 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 
-@RestControllerAdvice  // catches exceptions from ALL controllers
+@RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
 
-    // Handles duplicate username/email → 409 Conflict
     @ExceptionHandler(ConflictException.class)
-    public ResponseEntity<ErrorResponse> handleConflict(ConflictException ex) {
-        log.warn("Conflict: {}", ex.getMessage());
+    public ResponseEntity<Map<String, Object>> handleConflict(
+            ConflictException ex,
+            HttpServletRequest request) {
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
-                .body(new ErrorResponse(409, ex.getMessage()));
+                .body(buildError(409, ex.getMessage(),
+                        request.getRequestURI(), null));
     }
 
-    // Handles @Valid failures → 400 with field-level messages
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleValidation(
-            MethodArgumentNotValidException ex) {
-
-        Map<String, String> fieldErrors = new HashMap<>();
-        for (FieldError error : ex.getBindingResult().getFieldErrors()) {
-            fieldErrors.put(error.getField(), error.getDefaultMessage());
-        }
-
-        ErrorResponse response = new ErrorResponse(
-                400, "Validation failed", LocalDateTime.now(), fieldErrors);
-        return ResponseEntity.badRequest().body(response);
-    }
-
-    // Handles resource not found → 404
     @ExceptionHandler(ResourceNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleNotFound(
-            ResourceNotFoundException ex) {
+    public ResponseEntity<Map<String, Object>> handleNotFound(
+            ResourceNotFoundException ex,
+            HttpServletRequest request) {
         return ResponseEntity
                 .status(HttpStatus.NOT_FOUND)
-                .body(new ErrorResponse(404, ex.getMessage()));
+                .body(buildError(404, ex.getMessage(),
+                        request.getRequestURI(), null));
     }
 
-    // Catch-all — prevents stack traces leaking to clients → 500
+    @ExceptionHandler(BadRequestException.class)
+    public ResponseEntity<Map<String, Object>> handleBadRequest(
+            BadRequestException ex,
+            HttpServletRequest request) {
+        return ResponseEntity
+                .badRequest()
+                .body(buildError(400, ex.getMessage(),
+                        request.getRequestURI(), null));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, Object>> handleValidation(
+            MethodArgumentNotValidException ex,
+            HttpServletRequest request) {
+
+        Map<String, String> fieldErrors = new HashMap<>();
+        for (FieldError error :
+                ex.getBindingResult().getFieldErrors()) {
+            fieldErrors.put(error.getField(),
+                    error.getDefaultMessage());
+        }
+
+        return ResponseEntity
+                .badRequest()
+                .body(buildError(400, "Validation failed",
+                        request.getRequestURI(), fieldErrors));
+    }
+
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleAll(Exception ex) {
+    public ResponseEntity<Map<String, Object>> handleAll(
+            Exception ex,
+            HttpServletRequest request) {
         log.error("Unexpected error", ex);
         return ResponseEntity
                 .internalServerError()
-                .body(new ErrorResponse(500, "An unexpected error occurred"));
+                .body(buildError(500,
+                        "An unexpected error occurred",
+                        request.getRequestURI(), null));
+    }
+
+    private Map<String, Object> buildError(
+            int status,
+            String message,
+            String path,
+            Map<String, String> errors) {
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("status", status);
+        body.put("message", message);
+        body.put("timestamp", LocalDateTime.now().toString());
+        body.put("path", path);
+        body.put("errors", errors);
+        return body;
     }
 }

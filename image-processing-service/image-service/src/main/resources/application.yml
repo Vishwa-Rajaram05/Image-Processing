@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: image-service
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/imgservice
+    username: imguser
+    password: imgpass
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  # Max upload size
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+server:
+  port: 8082
+
+# MinIO connection — same as storage-service
+storage:
+  endpoint: http://localhost:9000
+  access-key: minioadmin
+  secret-key: minioadmin123
+  bucket-name: imgservice-bucket
+  region: us-east-1
+
+logging:
+  level:
+    com.imgservice: DEBUG

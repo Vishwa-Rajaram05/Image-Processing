@@ -42,8 +42,8 @@ public class TransformJob {
     @Column(name = "result_key", length = 500)
     private String resultKey;
 
-    @Enumerated(EnumType.STRING)  // stores "PENDING" not 0, 1, 2...
-    @Column(nullable = false)
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, columnDefinition = "job_status")
     @Builder.Default
     private Status status = Status.PENDING;
 
